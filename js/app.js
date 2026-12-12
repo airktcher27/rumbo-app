@@ -339,13 +339,13 @@ function filaOferta(o) {
   const areas = (o.areas || []).map((a) => `<span class="etiqueta area-${a}">${escapar(AREAS[a]?.nombre || a)}</span>`).join("");
   const d = m.cierre ? diasHasta(m.cierre) : null;
   const cierre = m.cierre ? `<span class="etiqueta ${d != null && d <= 7 ? "urgente" : ""}">Cierra ${escapar(fechaCorta(m.cierre, { anio: false }))}${d != null && d >= 0 ? ` · ${textoDias(d)}` : ""}</span>` : "";
-  const estado = m.estado ? `<span class="etiqueta estado-${m.estado}">${ESTADOS_OFERTA[m.estado].corto}</span>` : "";
+  const estado = ESTADOS_OFERTA[m.estado] ? `<span class="etiqueta estado-${m.estado}">${ESTADOS_OFERTA[m.estado].corto}</span>` : "";
   return `<article class="oferta ${nueva ? "es-nueva" : ""} ${m.estado === "descartada" ? "es-descartada" : ""}" data-oferta="${escapar(o.id)}">
     <div class="oferta-cabeza">
       ${nueva ? `<span class="punto-nuevo" title="Nueva"></span>` : ""}
       <a class="oferta-titulo" href="${escapar(o.url)}" target="_blank" rel="noopener">${escapar(o.titulo)}</a>
     </div>
-    <div class="oferta-meta"><span>${escapar(o.fuenteNombre || dominio(o.url))}</span><span>·</span><span>${escapar(o.fecha ? cuando(Date.parse(o.fecha)) : `vista ${hace(o.vista)}`)}</span></div>
+    <div class="oferta-meta"><span>${escapar(o.fuenteNombre || dominio(o.url))}</span><span>·</span><span>${escapar(Number.isFinite(Date.parse(o.fecha)) ? cuando(Date.parse(o.fecha)) : `vista ${hace(o.vista)}`)}</span></div>
     ${o.resumen ? `<p class="oferta-resumen">${escapar(o.resumen.slice(0, 220))}${o.resumen.length > 220 ? "…" : ""}</p>` : ""}
     ${m.nota ? `<p class="oferta-nota">✎ ${escapar(m.nota)}</p>` : ""}
     <div class="oferta-pie">
