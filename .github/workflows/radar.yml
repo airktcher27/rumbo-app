@@ -1,0 +1,51 @@
+# Rumbo · el revisor. Corre todos los días a las 7:00 a. m. de Bogotá (12:00 UTC) y cuando tocas «Buscar ahora».
+# Lee tus fuentes, manda los recordatorios de fechas y, el día que elijas (lunes por defecto), el resumen semanal.
+# Necesita dos secretos del repositorio (Settings → Secrets and variables → Actions):
+#   RUMBO_TOKEN  el token de la app (Contents: Read and write sobre rumbo-datos)
+#   RUMBO_CLAVE  tu contraseña de cifrado de Rumbo
+name: Radar
+
+on:
+  schedule:
+    - cron: "7 12 * * *"
+  workflow_dispatch:
+    inputs:
+      pedido:
+        description: "Lo usa la app para saber cuándo terminó la búsqueda"
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+  actions: write
+
+concurrency:
+  group: radar
+  cancel-in-progress: false
+
+jobs:
+  radar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            js
+            revisor
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Buscar novedades
+        run: node revisor/revisar.mjs
+        env:
+          RUMBO_TOKEN: ${{ secrets.RUMBO_TOKEN }}
+          RUMBO_CLAVE: ${{ secrets.RUMBO_CLAVE }}
+          RUMBO_DATOS: ${{ github.repository_owner }}/rumbo-datos
+          RUMBO_PEDIDO: ${{ inputs.pedido }}
+      # GitHub apaga los horarios de los repos públicos tras 60 días sin actividad: se reactiva solo.
+      - name: Mantener el horario activo
+        if: github.event_name == 'schedule'
+        run: gh api -X PUT "repos/${{ github.repository }}/actions/workflows/radar.yml/enable" >/dev/null || true
+        env:
+          GH_TOKEN: ${{ github.token }}

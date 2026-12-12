@@ -1,0 +1,318 @@
+<!doctype html>
+<html lang="es" data-estilo="sereno" data-modo="oscuro" data-tema="oscuro">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Rumbo</title>
+  <meta name="theme-color" content="#1a1d18">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="img/icono.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="img/icono-192.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" id="fuentes-estilo" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500&family=Manrope:wght@400;500;600;700&display=swap">
+  <script>
+    // Aplica estilo y modo antes de pintar para que no parpadee. "negro" es el oscuro con fondo negro puro (OLED).
+    try {
+      const FUENTES = {
+        sereno: "family=Fraunces:opsz,wght@9..144,400;9..144,500&family=Manrope:wght@400;500;600;700",
+        daylight: "family=Outfit:wght@300;400;500;600",
+        panel: "family=Space+Grotesk:wght@400;500;600;700&family=DotGothic16",
+        gatitos: "family=Fredoka:wght@400;500;600;700&family=Nunito:wght@400;600;700;800",
+        tinta: "family=Montserrat:wght@500;600;700;800&family=Nunito:wght@400;600;700;800",
+      };
+      const a = JSON.parse(localStorage.getItem("rumbo:apariencia") || "{}");
+      const raiz = document.documentElement;
+      const pedido = a.estilo || localStorage.getItem("apps:estilo");
+      const estilo = FUENTES[pedido] ? pedido : "sereno";
+      const modo = a.tema === "claro" || a.tema === "oscuro" || a.tema === "negro" ? a.tema
+        : (matchMedia("(prefers-color-scheme: light)").matches ? "claro" : "oscuro");
+      raiz.dataset.estilo = estilo;
+      raiz.dataset.modo = modo;
+      raiz.dataset.tema = modo === "claro" ? "claro" : "oscuro";
+      document.getElementById("fuentes-estilo").href = "https://fonts.googleapis.com/css2?" + FUENTES[estilo] + "&display=swap";
+      if (a.fondo) document.querySelector('meta[name="theme-color"]').setAttribute("content", a.fondo);
+    } catch {}
+  </script>
+  <link rel="stylesheet" href="css/temas.css?v=0.1.0">
+  <link rel="stylesheet" href="css/estilos.css?v=0.1.0">
+  <link rel="stylesheet" href="css/rumbo.css?v=0.1.0">
+  <link rel="stylesheet" href="css/gatitos.css?v=0.1.0">
+</head>
+<body>
+  <header class="barra">
+    <div class="marca">
+      <span class="marca-icono" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5" stroke="currentColor" stroke-width="2" fill="none"/><path d="M15.5 8.5l-2 5-5 2 2-5z" fill="currentColor"/></svg></span>
+      <span class="marca-texto">Rumbo</span>
+    </div>
+    <div class="espaciador"></div>
+    <button id="boton-sync" class="boton fantasma estado-sync" data-estado="sin-configurar" title="Sincronización">
+      <span class="punto"></span><span class="texto">Sin conectar</span>
+    </button>
+    <button id="boton-ajustes" class="boton boton-icono" title="Ajustes" aria-label="Ajustes">⚙︎</button>
+  </header>
+
+  <main>
+    <div id="avisos"></div>
+
+    <section id="revisor" class="revisor" aria-live="polite"></section>
+
+    <nav class="pestanas-vista" id="pestanas" aria-label="Secciones">
+      <button type="button" data-vista="radar">Radar <span class="insignia oculto" id="insignia-radar"></span></button>
+      <button type="button" data-vista="ruta">Ruta</button>
+      <button type="button" data-vista="documentos">Documentos</button>
+    </nav>
+
+    <!-- Radar -->
+    <section id="vista-radar">
+      <div class="cabeza-lista">
+        <h1>Radar</h1>
+        <button type="button" class="boton" id="boton-marcar-vistas">Marcar todo como visto</button>
+      </div>
+      <p class="resumen-precios" id="resumen-radar"></p>
+      <div class="herramientas-precios">
+        <div class="chips" id="filtro-area"></div>
+        <label class="orden"><span class="sutil">Mostrar</span>
+          <select id="filtro-estado" class="selector">
+            <option value="activas">Por revisar y guardadas</option>
+            <option value="nuevas">Solo nuevas</option>
+            <option value="guardadas">Guardadas</option>
+            <option value="postule">Postulé</option>
+            <option value="descartadas">Descartadas</option>
+            <option value="todas">Todas</option>
+          </select></label>
+      </div>
+      <div class="chips chips-grupo" id="filtro-grupo"></div>
+      <div id="lista-ofertas" class="lista-ofertas"></div>
+
+      <details class="portales" id="portales">
+        <summary><b>Buscar en portales de empleo</b> <span class="sutil">· LinkedIn, Indeed, Computrabajo…</span></summary>
+        <p class="ayuda">Estos portales no permiten que un programa lea sus ofertas, así que Rumbo no las trae: te deja tus búsquedas listas para abrirlas en el navegador. Las cambias en Ajustes → Radar.</p>
+        <div id="lista-portales"></div>
+      </details>
+      <div id="estado-fuentes" class="estado-fuentes"></div>
+    </section>
+
+    <!-- Ruta -->
+    <section id="vista-ruta" class="oculto">
+      <div class="cabeza-lista">
+        <h1>Ruta a posgrado</h1>
+        <button type="button" class="boton primario" id="boton-nuevo-propio">+ Agregar</button>
+      </div>
+      <div id="proxima" class="proxima"></div>
+      <h2 class="subtitulo-seccion">Próximas fechas</h2>
+      <ol id="linea-fechas" class="linea-fechas"></ol>
+      <h2 class="subtitulo-seccion">Becas</h2>
+      <div id="lista-becas" class="lista-items"></div>
+      <div class="cabeza-sub">
+        <h2 class="subtitulo-seccion">Maestrías</h2>
+        <div class="chips" id="filtro-programas"></div>
+      </div>
+      <div id="lista-programas" class="lista-items"></div>
+      <p class="ayuda" id="nota-ruta">Las fechas vienen de las páginas oficiales el día que dice «consultado». Las que la página aún no publica salen como <b>por anunciar</b> o <b>por confirmar</b>. Cada semana el revisor mira esas páginas y te avisa si cambian.</p>
+    </section>
+
+    <!-- Documentos -->
+    <section id="vista-documentos" class="oculto">
+      <div class="cabeza-lista">
+        <h1>Documentos</h1>
+      </div>
+      <p class="resumen-precios" id="resumen-docs"></p>
+      <div id="lista-docs" class="lista-docs"></div>
+      <p class="ayuda">Un mismo documento sirve para varias postulaciones: márcalo una vez y se actualiza en todas. Toca el estado para cambiarlo.</p>
+    </section>
+  </main>
+
+  <!-- Detalle de beca o maestría -->
+  <dialog id="dialogo-item" class="dialogo-ancho">
+    <div class="dialogo-cuerpo" id="cuerpo-item"></div>
+    <div class="dialogo-pie" id="pie-item"></div>
+  </dialog>
+
+  <!-- Detalle de oferta -->
+  <dialog id="dialogo-oferta">
+    <form method="dialog" id="form-oferta">
+      <div class="dialogo-cuerpo" id="cuerpo-oferta"></div>
+      <div class="dialogo-pie">
+        <button type="button" class="boton" data-cerrar>Cerrar</button>
+        <button type="submit" class="boton primario" value="ok">Guardar</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Agregar / editar algo propio -->
+  <dialog id="dialogo-propio">
+    <form method="dialog" id="form-propio">
+      <div class="dialogo-cuerpo">
+        <h2 id="titulo-propio">Agregar a tu ruta</h2>
+        <div class="campo"><span>Qué es</span>
+          <div class="segmentado ancho" id="tipo-propio">
+            <button type="button" data-tipo="programa">Maestría</button>
+            <button type="button" data-tipo="beca">Beca</button>
+            <button type="button" data-tipo="fecha">Otra fecha</button>
+          </div>
+        </div>
+        <label class="campo"><span>Nombre</span><input type="text" name="nombre" required maxlength="120" autocomplete="off"></label>
+        <div class="fila-campos">
+          <label class="campo"><span>Universidad o entidad</span><input type="text" name="entidad" maxlength="120" autocomplete="off"></label>
+          <label class="campo"><span>Área</span>
+            <select name="area" class="selector">
+              <option value="forense">Forense</option>
+              <option value="datos">Datos / CBS</option>
+              <option value="clinica">Clínica</option>
+              <option value="otra">Otra</option>
+            </select></label>
+        </div>
+        <label class="campo"><span>Enlace oficial <span class="sutil">(el revisor te avisa si cambia)</span></span><input type="url" name="enlace" placeholder="https://…" autocapitalize="off" spellcheck="false"></label>
+        <div class="campo"><span>Fechas</span>
+          <div id="fechas-propio" class="fechas-propio"></div>
+          <button type="button" class="enlace" id="boton-mas-fecha">+ Otra fecha</button>
+        </div>
+        <label class="campo"><span>Requisitos y notas <span class="sutil">(uno por línea)</span></span><textarea name="requisitos" rows="4"></textarea></label>
+        <div class="campo"><span>Documentos que pide</span><div class="chips" id="docs-propio"></div></div>
+        <p class="error-form" id="error-propio"></p>
+      </div>
+      <div class="dialogo-pie">
+        <button type="button" class="boton peligro oculto" id="boton-borrar-propio">Borrar</button>
+        <span class="espaciador"></span>
+        <button type="button" class="boton" data-cerrar>Cancelar</button>
+        <button type="submit" class="boton primario" value="ok">Guardar</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Ajustes -->
+  <dialog id="dialogo-ajustes" class="dialogo-ancho">
+    <div class="dialogo-cuerpo">
+      <h2>Ajustes</h2>
+      <div class="ajustes-seccion">
+        <h3>Estilo</h3>
+        <div class="estilos-opciones" id="opciones-estilo"></div>
+      </div>
+      <div class="ajustes-seccion">
+        <h3>Modo <span class="sutil">(en este dispositivo)</span></h3>
+        <div class="segmentado" id="opciones-tema">
+          <button type="button" data-tema="auto">Automático</button>
+          <button type="button" data-tema="claro">Claro</button>
+          <button type="button" data-tema="oscuro">Oscuro</button>
+          <button type="button" data-tema="negro">Negro</button>
+        </div>
+      </div>
+      <div class="ajustes-seccion">
+        <h3>Radar</h3>
+        <form id="form-radar">
+          <div id="ajustes-areas"></div>
+          <label class="campo"><span>Búsquedas para los portales de empleo <span class="sutil">(una por línea)</span></span>
+            <textarea name="busquedas" rows="4" spellcheck="false"></textarea></label>
+          <div class="fila-campos">
+            <label class="campo"><span>Resumen semanal el</span>
+              <select name="diaResumen" class="selector">
+                <option value="1">lunes</option><option value="2">martes</option><option value="3">miércoles</option><option value="4">jueves</option>
+                <option value="5">viernes</option><option value="6">sábado</option><option value="0">domingo</option>
+              </select></label>
+            <label class="campo"><span>Recordarme las fechas (días antes)</span>
+              <input type="text" name="recordatorios" placeholder="30, 14, 7, 1" inputmode="numeric" autocomplete="off"></label>
+          </div>
+        </form>
+      </div>
+      <div class="ajustes-seccion">
+        <h3>Fuentes</h3>
+        <p class="ayuda" style="margin-top:0">Rumbo solo lee fuentes que se pueden leer con un programa: feeds RSS y páginas públicas cuyo robots.txt lo permite. Si una fuente lo prohíbe, queda en pausa sola.</p>
+        <div id="lista-fuentes" class="lista-fuentes"></div>
+        <details class="detalles-fuera">
+          <summary>+ Agregar una fuente</summary>
+          <form id="form-fuente" class="form-fuente">
+            <div class="fila-campos">
+              <label class="campo"><span>Nombre</span><input type="text" name="nombre" required maxlength="60" autocomplete="off"></label>
+              <label class="campo"><span>Grupo</span>
+                <select name="grupo" class="selector"><option value="empleo">Empleo</option><option value="concurso">Concursos públicos</option><option value="investigacion">Investigación</option></select></label>
+            </div>
+            <label class="campo"><span>Enlace (feed RSS o página)</span><input type="url" name="url" required placeholder="https://…" autocapitalize="off" spellcheck="false"></label>
+            <div class="fila-campos">
+              <label class="campo"><span>Tipo</span>
+                <select name="tipo" class="selector"><option value="rss">Feed RSS / Atom</option><option value="enlaces">Página (cada enlace nuevo)</option></select></label>
+              <label class="campo"><span>Filtro <span class="sutil">(opcional, separa con |)</span></span><input type="text" name="filtro" placeholder="convocatoria|psicolog" autocomplete="off" spellcheck="false"></label>
+            </div>
+            <label class="casilla"><input type="checkbox" name="exigirArea" checked> Solo lo que coincida con mis áreas o diga «psicología»</label>
+            <p class="ayuda">Idea: en Google Alerts crea una alerta (p. ej. «convocatoria psicólogo forense»), elige <b>Enviar a: Feed RSS</b> y pega aquí el enlace del feed.</p>
+            <div class="botones-fila"><button type="submit" class="boton primario">Agregar fuente</button></div>
+          </form>
+        </details>
+      </div>
+      <div class="ajustes-seccion">
+        <h3>Avisos al celular (ntfy)</h3>
+        <form id="form-ntfy" class="form-ntfy">
+          <div class="fila-campos">
+            <label class="campo"><span>Servidor</span><input type="url" name="servidor" placeholder="https://ntfy.sh" autocapitalize="off" spellcheck="false"></label>
+            <label class="campo"><span>Tema</span>
+              <span class="con-boton"><input type="text" name="tema" autocapitalize="off" spellcheck="false" autocomplete="off"><button type="button" class="boton" id="boton-copiar-tema" title="Copiar">Copiar</button></span></label>
+          </div>
+          <label class="campo"><span>Token de acceso <span class="sutil">(solo si tu servidor lo pide)</span></span><input type="password" name="token" autocomplete="off" spellcheck="false" placeholder="tk_…"></label>
+          <ol class="pasos">
+            <li>En la app <b>ntfy</b> del celular toca <b>+</b> y suscríbete al <b>tema</b> de arriba.</li>
+            <li>Toca <b>Enviar aviso de prueba</b>.</li>
+          </ol>
+          <p class="ayuda">El tema funciona como una contraseña: quien lo conozca podría leer tus avisos. Usa uno distinto al de tus otras apps si quieres silenciar Rumbo por separado.</p>
+          <div class="botones-fila">
+            <button type="button" class="boton" id="boton-generar-tema">Generar un tema nuevo</button>
+            <button type="button" class="boton" id="boton-probar-aviso">Enviar aviso de prueba</button>
+          </div>
+          <p class="info-sync" id="info-ntfy"></p>
+        </form>
+      </div>
+      <div class="ajustes-seccion">
+        <h3>Revisor automático</h3>
+        <div id="ajustes-revisor"></div>
+      </div>
+      <div class="ajustes-seccion">
+        <h3>Sincronización</h3>
+        <p class="info-sync" id="info-sync"></p>
+        <div class="botones-fila" id="botones-sync"></div>
+      </div>
+      <p class="ayuda" style="color:var(--texto-3);font-size:12px;margin:0">Rumbo · versión <span id="version"></span></p>
+    </div>
+    <div class="dialogo-pie"><button type="button" class="boton primario" data-cerrar>Listo</button></div>
+  </dialog>
+
+  <!-- Conectar con GitHub -->
+  <dialog id="dialogo-conectar">
+    <form method="dialog" id="form-conectar">
+      <div class="dialogo-cuerpo">
+        <h2>Conectar con GitHub</h2>
+        <div class="fila-campos">
+          <label class="campo"><span>Tu usuario de GitHub</span><input type="text" name="usuario" required autocomplete="username" autocapitalize="off" spellcheck="false"></label>
+          <label class="campo"><span>Repo de datos (privado)</span><input type="text" name="repo" required value="rumbo-datos" autocapitalize="off" spellcheck="false"></label>
+        </div>
+        <label class="campo"><span>Token (fine-grained)</span><input type="password" name="token" required autocomplete="off" spellcheck="false">
+          <div class="ayuda">Con acceso a <b>rumbo-datos</b> y <b>rumbo-app</b>, y los permisos <b>Contents: Read and write</b> y <b>Actions: Read and write</b> (este último es para «Buscar ahora»).</div></label>
+        <p class="ayuda" style="font-size:12.5px;color:var(--texto-3)">Después te pido la contraseña de cifrado.</p>
+        <p class="error-form" id="error-conectar"></p>
+      </div>
+      <div class="dialogo-pie">
+        <button type="button" class="boton" data-cerrar>Cancelar</button>
+        <button type="submit" class="boton primario" value="ok" id="boton-conectar-ok">Conectar</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Contraseña de cifrado -->
+  <dialog id="dialogo-desbloquear">
+    <form method="dialog" id="form-desbloquear">
+      <div class="dialogo-cuerpo">
+        <h2 id="titulo-contrasena">Escribe tu contraseña de cifrado</h2>
+        <p class="info-sync" id="texto-contrasena"></p>
+        <label class="campo"><span>Contraseña</span><input type="password" name="contrasena" required autocomplete="current-password"></label>
+        <label class="campo oculto" id="repetir-contrasena"><span>Repítela</span><input type="password" name="repetir" autocomplete="new-password"></label>
+        <p class="ayuda" style="font-size:12.5px;color:var(--texto-3)">Queda guardada de forma protegida en este dispositivo: no se vuelve a pedir.</p>
+        <p class="error-form" id="error-desbloquear"></p>
+      </div>
+      <div class="dialogo-pie">
+        <button type="button" class="boton" data-cerrar>Ahora no</button>
+        <button type="submit" class="boton primario" value="ok">Continuar</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script type="module" src="js/app.js?v=0.1.0"></script>
+</body>
+</html>
