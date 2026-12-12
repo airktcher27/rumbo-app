@@ -1,5 +1,5 @@
 // Permite abrir la app sin internet. Siempre intenta traer la versión nueva primero.
-const CACHE = "rumbo-v0.1.0";
+const CACHE = "rumbo-v0.1.1";
 const ARCHIVOS = [
   "./", "index.html", "css/temas.css", "css/estilos.css", "css/rumbo.css", "css/gatitos.css",
   "js/app.js", "js/nucleo.js", "js/registros.js", "js/catalogo.js", "js/radar.js",

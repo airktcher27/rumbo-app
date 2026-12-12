@@ -16,7 +16,7 @@ import { leerFeed, extraerEnlaces, admitir, leerRobots, huella, sinEtiquetas, fe
   armarResumen, diaSemanaBogota, hoyBogota, textoDias } from "../js/radar.js";
 import { sin } from "../js/registros.js";
 
-export const VERSION = "0.1.0";
+export const VERSION = "0.1.1";
 const AGENTE = "Mozilla/5.0 (compatible; Rumbo/0.1; lector personal de convocatorias, una visita al día)";
 const MAX_BYTES = 5 * 1024 * 1024;
 const MAX_VISTOS = 600;
@@ -57,16 +57,21 @@ export async function traer(url, { fetchFn = fetch, timeout = 25000, aceptar = "
 }
 
 // robots.txt por sitio, una vez por ronda.
-export function crearPortero({ fetchFn = fetch } = {}) {
+// Sitios del Estado lentos: se espera hasta 30 s y se reintenta una vez. Si aun así no se puede saber qué
+// permite el sitio, no se lee (se intenta otro día). portero.motivo(url) dice por qué.
+export function crearPortero({ fetchFn = fetch, reintento = 8000 } = {}) {
   const cache = new Map();
-  return async (url) => {
+  const motivos = new Map();
+  const portero = async (url) => {
     let u;
     try { u = new URL(url); } catch { return false; }
     if (!cache.has(u.origin)) {
-      const r = await traer(`${u.origin}/robots.txt`, { fetchFn, timeout: 15000, aceptar: "text/plain,*/*" });
+      const pedir = () => traer(`${u.origin}/robots.txt`, { fetchFn, timeout: 30000, aceptar: "text/plain,*/*" });
+      let r = await pedir();
+      if (r.error || r.status >= 500) { await espera(reintento); r = await pedir(); }
       // Sin robots.txt (404) se permite. Si responde 401/403 al robots, se toma como «no».
       let regla;
-      if (r.error || r.status >= 500) regla = null; // no se pudo saber: se intenta otro día
+      if (r.error || r.status >= 500) { regla = null; motivos.set(u.origin, r.error || `respondió ${r.status}`); }
       else if (r.status === 401 || r.status === 403) regla = () => false;
       else if (!r.ok) regla = () => true;
       else regla = leerRobots(r.texto, "rumbo");
@@ -76,6 +81,8 @@ export function crearPortero({ fetchFn = fetch } = {}) {
     if (!regla) return null;
     return regla(u.pathname + u.search);
   };
+  portero.motivo = (url) => { try { return motivos.get(new URL(url).origin) || ""; } catch { return ""; } };
+  return portero;
 }
 
 export async function avisar(ajustes, aviso, { fetchFn = fetch } = {}) {
@@ -98,7 +105,7 @@ export async function avisar(ajustes, aviso, { fetchFn = fetch } = {}) {
 export async function leerFuente(fuente, { fetchFn, portero, ajustesAreas }) {
   const permitido = await portero(fuente.url);
   if (permitido === false) return { error: "Su robots.txt no permite leerla con un programa; quedó en pausa." , bloqueada: true };
-  if (permitido === null) return { error: "No pude leer su robots.txt hoy; lo intento mañana." };
+  if (permitido === null) return { error: `No pude leer su robots.txt (${portero.motivo?.(fuente.url) || "sin respuesta"}, también al reintentar); lo intento mañana.` };
   const p = await traer(fuente.url, { fetchFn, aceptar: fuente.tipo === "rss" ? "application/rss+xml,application/atom+xml,application/xml,text/xml;q=0.9,*/*;q=0.5" : undefined });
   if (p.error) return { error: `La página ${p.error}.` };
   if (!p.ok) return { error: `La página respondió ${p.status}.` };
@@ -136,7 +143,7 @@ export async function revisarTodo({ store, ahora = () => Date.now(), fetchFn = f
   const revPrevio = sin(vivos.find((r) => r.col === "revisor" && r.id === "ultimo") || { col: "revisor", id: "ultimo" });
   const cambios = [];
   const marca = (r) => ({ deleted: false, ...r, updatedAt: ahora(), dev: "revisor" });
-  const portero = crearPortero({ fetchFn });
+  const portero = crearPortero({ fetchFn, reintento: Math.max(pausa, 0) * 5 });
   let leidas = 0, nuevasHoy = 0, avisos = 0, fallidas = 0;
 
   // 1) Fuentes
@@ -204,7 +211,7 @@ export async function revisarTodo({ store, ahora = () => Date.now(), fetchFn = f
       const estado = { ...(previo || {}), revisadaEn: ahora() };
       const permitido = await portero(x.enlace);
       if (permitido !== true) {
-        estado.error = permitido === false ? "Su robots.txt no permite revisarla con un programa." : "No pude leer su robots.txt.";
+        estado.error = permitido === false ? "Su robots.txt no permite revisarla con un programa." : `No pude leer su robots.txt (${portero.motivo?.(x.enlace) || "sin respuesta"}).`;
       } else {
         const p = await traer(x.enlace, { fetchFn });
         if (p.error || !p.ok) estado.error = p.error ? `La página ${p.error}.` : `La página respondió ${p.status}.`;

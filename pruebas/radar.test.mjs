@@ -134,3 +134,16 @@ test("revisor: recordatorio de fecha del catálogo una sola vez", async () => {
   r = await revisarTodo({ store, ahora: () => ahora + 3600e3, fetchFn: redFalsa({}, envios), pausa: 0 });
   assert.equal(envios.length, n);
 });
+
+test("robots.txt lento: se reintenta una vez y se guarda el motivo", async () => {
+  const { crearPortero } = await import("../revisor/revisar.mjs");
+  let pedidos = 0;
+  const unaFalla = async () => { pedidos++; if (pedidos === 1) throw new Error("caído"); return new Response("User-agent: *\nDisallow: /privado", { status: 200 }); };
+  const p1 = crearPortero({ fetchFn: unaFalla, reintento: 0 });
+  assert.equal(await p1("https://sitio.gov.co/convocatorias"), true);
+  assert.equal(pedidos, 2);
+  const siempre503 = async () => new Response("", { status: 503 });
+  const p2 = crearPortero({ fetchFn: siempre503, reintento: 0 });
+  assert.equal(await p2("https://otro.gov.co/"), null);
+  assert.equal(p2.motivo("https://otro.gov.co/x"), "respondió 503");
+});
