@@ -1,6 +1,6 @@
 # Rumbo
 
-Radar de empleo y convocatorias (forense, clínica, datos e investigación) y tu ruta a posgrado y becas, con fechas, requisitos y documentos. Parte de las Apps de Mateo: los cinco estilos (Sereno, Daylight, Panel, Gatitos, Tinta) en claro, oscuro y negro, y sincronización cifrada con el módulo común.
+Radar de empleo y convocatorias (forense, clínica, datos e investigación) y tu ruta a posgrado y becas, con fechas, requisitos y documentos. Parte de las Apps de Mateo: los seis estilos (Sereno, Daylight, Panel, Gatitos, Tinta y Sobrio con sus 12 tonos) en claro, oscuro y negro, la capa de movimiento común (Ajustes → Movimiento: según el sistema, completo, suave o apagado) y sincronización cifrada con el módulo común. El tema Sobrio y el movimiento vienen de `diseno-apps` (versión 1.0.0); para actualizarlos se corre su `herramientas/copiar.py`.
 
 ## Qué hace
 

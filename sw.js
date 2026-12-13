@@ -1,7 +1,10 @@
 // Permite abrir la app sin internet. Siempre intenta traer la versión nueva primero.
-const CACHE = "rumbo-v0.1.1";
+const CACHE = "rumbo-v0.2.0";
 const ARCHIVOS = [
   "./", "index.html", "css/temas.css", "css/estilos.css", "css/rumbo.css", "css/gatitos.css",
+  "css/fuentes-sobrio.css", "css/movimiento.css", "js/apariencia.js", "js/movimiento.js",
+  "fuentes/plus-jakarta-sans-latin-wght-normal.woff2", "fuentes/plus-jakarta-sans-latin-wght-italic.woff2",
+  "fuentes/plus-jakarta-sans-latin-ext-wght-normal.woff2", "fuentes/plus-jakarta-sans-latin-ext-wght-italic.woff2",
   "js/app.js", "js/nucleo.js", "js/registros.js", "js/catalogo.js", "js/radar.js",
   "js/comun/sync.js", "js/comun/crypto.js", "js/comun/github.js", "js/comun/merge.js",
   "js/comun/store.js", "js/comun/errors.js", "js/comun/documento.js",

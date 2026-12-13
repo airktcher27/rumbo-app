@@ -23,7 +23,22 @@ const ESTILOS = [
   { id: "tinta", nombre: "Tinta", muestra: ["#ffffff", "#111111", "#e4e3de", "#111111"],
     letra: "Montserrat, Nunito, sans-serif", peso: 800,
     fuentes: "family=Montserrat:wght@500;600;700;800&family=Nunito:wght@400;600;700;800" },
+  // Sobrio viene de la base común (js/apariencia.js); su fuente va dentro de la app, no se pide a Google.
+  ...(window.Apariencia ? [window.Apariencia.ESTILO_SOBRIO] : []),
 ];
+// Capa de movimiento (js/movimiento.js). Si no cargó, todo funciona igual, sin animaciones.
+const mov = () => window.Movimiento || null;
+const conTransicion = (cambio, opciones) => (mov() ? mov().transicion(cambio, opciones) : cambio());
+const cambiarTema = (evento, cambio) => (mov() ? mov().cambiarTema(evento, cambio) : cambio());
+// Listas vivas: lo que se mueve se desliza a su lugar. Las filas repintadas durante el cambio
+// ya salen visibles (si no, su desplazamiento de «aparecer» engaña la medición).
+let repintandoVivo = false;
+function listaViva(lista, cambio) {
+  if (!mov()) { cambio(); return; }
+  repintandoVivo = true;
+  try { mov().reordenar(lista, cambio); } finally { repintandoVivo = false; }
+}
+const aparece = () => (repintandoVivo ? "mv-aparece mv-visto" : "mv-aparece");
 function estiloCompartido() {
   try { const e = localStorage.getItem("apps:estilo"); if (ESTILOS.some((x) => x.id === e)) return e; } catch {}
   return "sereno";
@@ -104,9 +119,13 @@ function aplicarApariencia() {
   raiz.dataset.estilo = estilo.id;
   raiz.dataset.modo = modo;
   raiz.dataset.tema = modo === "claro" ? "claro" : "oscuro";
-  const href = `https://fonts.googleapis.com/css2?${estilo.fuentes}&display=swap`;
   const enlace = $("#fuentes-estilo");
-  if (enlace && enlace.href !== href) enlace.href = href;
+  if (enlace) {
+    if (estilo.fuentes) {
+      const href = `https://fonts.googleapis.com/css2?${estilo.fuentes}&display=swap`;
+      if (enlace.href !== href) enlace.href = href;
+    } else enlace.removeAttribute("href");
+  }
   const fondo = getComputedStyle(raiz).getPropertyValue("--bg").trim() || "#1a1d18";
   $('meta[name="theme-color"]').setAttribute("content", fondo);
   try {
@@ -231,7 +250,7 @@ function pintarRevisor() {
     <div class="revisor-fila">
       <span class="revisor-punto" data-tono="${t.tono}"></span>
       <div class="revisor-texto"><b>Revisor automático</b><span>${escapar(t.texto)}</span></div>
-      <button type="button" class="boton" id="boton-buscar" ${pedido ? "disabled" : ""}>${pedido ? "Buscando…" : "Buscar ahora"}</button>
+      <button type="button" class="mv-presiona boton" id="boton-buscar" ${pedido ? "disabled" : ""}>${pedido ? "Buscando…" : "Buscar ahora"}</button>
     </div>
     ${sinAvisos ? `<p class="revisor-aviso">Aún no configuras los avisos al celular (resumen semanal y fechas). <button type="button" class="enlace" data-accion-app="ajustes-ntfy">Configurarlos</button></p>` : ""}`;
 }
@@ -258,13 +277,17 @@ function pintarVista() {
   ins.textContent = n;
   ins.classList.toggle("oculto", !n);
 }
+function irAVista(nueva) {
+  if (!VISTAS.includes(nueva) || nueva === vista) return;
+  const direccion = VISTAS.indexOf(nueva) < VISTAS.indexOf(vista) ? "atras" : "adelante";
+  conTransicion(() => { vista = nueva; pintarVista(); }, { direccion });
+}
 $("#pestanas").addEventListener("click", (e) => {
   const b = e.target.closest("[data-vista]");
   if (!b) return;
-  vista = b.dataset.vista;
-  guardarPreferencia("vista", vista);
+  guardarPreferencia("vista", b.dataset.vista);
   if (vistaDelHash()) history.replaceState(null, "", location.pathname + location.search);
-  pintarVista();
+  irAVista(b.dataset.vista);
 });
 
 // ---------- Radar ----------
@@ -297,7 +320,7 @@ function pasaFiltros(o) {
 }
 
 const chip = (attr, valor, texto, activo, n = null) =>
-  `<button type="button" class="chip" data-${attr}="${escapar(valor)}" aria-pressed="${activo}">${escapar(texto)}${n != null ? ` <span class="sutil">${n}</span>` : ""}</button>`;
+  `<button type="button" class="chip mv-presiona" data-${attr}="${escapar(valor)}" aria-pressed="${activo}">${escapar(texto)}${n != null ? ` <span class="sutil">${n}</span>` : ""}</button>`;
 
 function pintarRadar() {
   const todas = ofertas();
@@ -322,7 +345,7 @@ function pintarRadar() {
     lista.innerHTML = `<div class="vacio-grande">
       <p><b>El radar aún no ha traído nada.</b></p>
       <p>Cada mañana el revisor lee las convocatorias de Minciencias, los procesos de la CNSC y las fuentes que agregues (por ejemplo, alertas de Google en RSS). La primera vez solo toma nota de lo que ya había; desde ahí te muestra lo nuevo.</p>
-      ${configGithub() ? `<button type="button" class="boton primario" id="boton-buscar-vacio">Buscar ahora</button>` : `<button type="button" class="boton primario" data-accion-app="conectar">Conectar con GitHub</button>`}
+      ${configGithub() ? `<button type="button" class="mv-presiona boton primario" id="boton-buscar-vacio">Buscar ahora</button>` : `<button type="button" class="mv-presiona boton primario" data-accion-app="conectar">Conectar con GitHub</button>`}
     </div>`;
   } else if (!visibles.length) {
     lista.innerHTML = `<p class="vacio">Nada con estos filtros.</p>`;
@@ -340,7 +363,7 @@ function filaOferta(o) {
   const d = m.cierre ? diasHasta(m.cierre) : null;
   const cierre = m.cierre ? `<span class="etiqueta ${d != null && d <= 7 ? "urgente" : ""}">Cierra ${escapar(fechaCorta(m.cierre, { anio: false }))}${d != null && d >= 0 ? ` · ${textoDias(d)}` : ""}</span>` : "";
   const estado = ESTADOS_OFERTA[m.estado] ? `<span class="etiqueta estado-${m.estado}">${ESTADOS_OFERTA[m.estado].corto}</span>` : "";
-  return `<article class="oferta ${nueva ? "es-nueva" : ""} ${m.estado === "descartada" ? "es-descartada" : ""}" data-oferta="${escapar(o.id)}">
+  return `<article class="oferta ${aparece()} ${nueva ? "es-nueva" : ""} ${m.estado === "descartada" ? "es-descartada" : ""}" data-oferta="${escapar(o.id)}" data-mv-id="${escapar(o.id)}">
     <div class="oferta-cabeza">
       ${nueva ? `<span class="punto-nuevo" title="Nueva"></span>` : ""}
       <a class="oferta-titulo" href="${escapar(o.url)}" target="_blank" rel="noopener">${escapar(o.titulo)}</a>
@@ -351,9 +374,9 @@ function filaOferta(o) {
     <div class="oferta-pie">
       <div class="etiquetas">${estado}${cierre}${areas}</div>
       <div class="oferta-acciones">
-        <button type="button" class="boton boton-chico" data-marcar="guardada" aria-pressed="${m.estado === "guardada" || m.estado === "interesa"}" title="Guardar">${m.estado === "guardada" || m.estado === "interesa" ? "★ Guardada" : "☆ Guardar"}</button>
-        <button type="button" class="boton boton-chico" data-detalle-oferta title="Estado, cierre y nota">Más…</button>
-        ${m.estado !== "descartada" ? `<button type="button" class="boton boton-chico fantasma" data-marcar="descartada" title="Descartar">✕</button>` : ""}
+        <button type="button" class="mv-presiona boton boton-chico" data-marcar="guardada" aria-pressed="${m.estado === "guardada" || m.estado === "interesa"}" title="Guardar">${m.estado === "guardada" || m.estado === "interesa" ? "★ Guardada" : "☆ Guardar"}</button>
+        <button type="button" class="mv-presiona boton boton-chico" data-detalle-oferta title="Estado, cierre y nota">Más…</button>
+        ${m.estado !== "descartada" ? `<button type="button" class="mv-presiona boton boton-chico fantasma" data-marcar="descartada" title="Descartar">✕</button>` : ""}
       </div>
     </div>
   </article>`;
@@ -373,7 +396,7 @@ $("#vista-radar").addEventListener("click", (e) => {
   if (c) {
     if (c.dataset.area) { filtroArea = c.dataset.area; guardarPreferencia("filtroArea", filtroArea); }
     else { filtroGrupo = c.dataset.grupo; guardarPreferencia("filtroGrupo", filtroGrupo); }
-    pintarRadar();
+    listaViva($("#lista-ofertas"), pintarRadar);
     return;
   }
   const art = e.target.closest("[data-oferta]");
@@ -383,7 +406,7 @@ $("#vista-radar").addEventListener("click", (e) => {
   if (b) {
     const actual = marcaDe(id).estado;
     const nuevo = b.dataset.marcar;
-    marcar(id, { estado: nuevo === "guardada" && (actual === "guardada" || actual === "interesa") ? "" : nuevo });
+    listaViva($("#lista-ofertas"), () => marcar(id, { estado: nuevo === "guardada" && (actual === "guardada" || actual === "interesa") ? "" : nuevo }));
     if (nuevo === "descartada") mostrarToast("Descartada · la ves en «Mostrar: Descartadas»");
     return;
   }
@@ -395,11 +418,11 @@ $("#vista-radar").addEventListener("click", (e) => {
     setTimeout(pintar, 300);
   }
 });
-$("#filtro-estado").addEventListener("change", (e) => { filtroEstado = e.target.value; guardarPreferencia("filtroEstado", filtroEstado); pintarRadar(); });
+$("#filtro-estado").addEventListener("change", (e) => { filtroEstado = e.target.value; guardarPreferencia("filtroEstado", filtroEstado); listaViva($("#lista-ofertas"), pintarRadar); });
 $("#boton-marcar-vistas").addEventListener("click", () => {
   for (const o of ofertas().filter(esNueva)) datos.marcas[o.id] = { ...marcaDe(o.id), vista: true };
   guardar();
-  pintar();
+  listaViva($("#lista-ofertas"), pintar);
 });
 
 let ofertaAbierta = null;
@@ -448,7 +471,7 @@ function pintarEstadoFuentes() {
   const con = fuentes.map((f) => ({ f, e: datos.fuentesEstado[f.id] })).filter((x) => x.e?.error);
   $("#estado-fuentes").innerHTML = con.length
     ? `<div class="aviso alerta"><p><b>${con.length === 1 ? "Una fuente tiene" : `${con.length} fuentes tienen`} problemas:</b> ${con.map((x) => `${escapar(x.f.nombre)} (${escapar(x.e.error)})`).join("; ")}.</p>
-      <button type="button" class="boton" data-accion-app="ajustes-fuentes">Ver fuentes</button></div>`
+      <button type="button" class="mv-presiona boton" data-accion-app="ajustes-fuentes">Ver fuentes</button></div>`
     : "";
 }
 
@@ -485,7 +508,7 @@ function pintarRuta() {
       </div>`
     : `<div class="tarjeta destacada"><p>No sigues ninguna fecha próxima. Toca una beca o maestría para seguirla, o agrega la tuya.</p></div>`;
 
-  $("#linea-fechas").innerHTML = proximas.slice(0, 8).map((f) => `<li class="${f.dias <= 14 ? "pronto" : ""}" data-item="${escapar(f.item)}">
+  $("#linea-fechas").innerHTML = proximas.slice(0, 8).map((f) => `<li class="${f.dias <= 14 ? "pronto" : ""} mv-presiona" data-item="${escapar(f.item)}">
       <span class="lf-fecha">${escapar(fechaCorta(f.fecha))}</span>
       <span class="lf-que"><b>${escapar(f.etiqueta)}</b> · ${escapar(f.nombre)}</span>
       <span class="lf-dias">${escapar(textoDias(f.dias))}</span></li>`).join("")
@@ -513,7 +536,7 @@ function tarjetaItem(x) {
   const pag = datos.paginas[x.id];
   const cambio = pag?.cambioEn && pag.cambioEn > (datos.seguimiento[x.id]?.vistoCambio || 0);
   const seg = siguiendo(x.id);
-  return `<button type="button" class="tarjeta item ${seg ? "" : "no-seguido"}" data-item="${escapar(x.id)}">
+  return `<button type="button" class="tarjeta item mv-vivo ${aparece()} ${seg ? "" : "no-seguido"}" data-item="${escapar(x.id)}" data-mv-id="${escapar(x.id)}">
     <div class="item-cabeza">
       <span class="item-nombre">${escapar(x.nombre)}</span>
       ${cambio ? `<span class="etiqueta urgente" title="La página oficial cambió">Página cambió</span>` : ""}
@@ -529,7 +552,7 @@ function tarjetaItem(x) {
 
 $("#vista-ruta").addEventListener("click", (e) => {
   const c = e.target.closest("[data-prog]");
-  if (c) { filtroProgramas = c.dataset.prog; guardarPreferencia("filtroProgramas", filtroProgramas); pintarRuta(); return; }
+  if (c) { filtroProgramas = c.dataset.prog; guardarPreferencia("filtroProgramas", filtroProgramas); listaViva($("#lista-programas"), pintarRuta); return; }
   const it = e.target.closest("[data-item]");
   if (it) {
     if (datos.ofertas[it.dataset.item]) { abrirOferta(it.dataset.item); return; }
@@ -592,7 +615,7 @@ function pintarItem(id) {
     ${docs ? `<h3>Documentos <span class="sutil">${progresoDocs(x).listos}/${progresoDocs(x).total} listos</span></h3><ul class="docs-item">${docs}</ul>` : ""}
     ${x.notas ? `<p class="ayuda">${escapar(x.notas)}</p>` : ""}
     <label class="casilla"><input type="checkbox" id="seguir-item" ${siguiendo(id) ? "checked" : ""}> Seguir sus fechas (recordatorios por ntfy y aviso si cambia la página)</label>`;
-  $("#pie-item").innerHTML = `${x.propio ? `<button type="button" class="boton" id="boton-editar-propio">Editar</button>` : ""}<span class="espaciador"></span><button type="button" class="boton primario" data-cerrar>Listo</button>`;
+  $("#pie-item").innerHTML = `${x.propio ? `<button type="button" class="mv-presiona boton" id="boton-editar-propio">Editar</button>` : ""}<span class="espaciador"></span><button type="button" class="mv-presiona boton primario" data-cerrar>Listo</button>`;
 }
 
 $("#dialogo-item").addEventListener("click", (e) => {
@@ -619,7 +642,7 @@ let propioEditando = null;
 let tipoPropio = "programa";
 function filaFecha(f = {}) {
   return `<div class="fila-fecha"><input type="text" class="etiqueta-fecha" placeholder="Qué pasa (p. ej. Cierre)" value="${escapar(f.etiqueta || "")}" maxlength="80">
-    <input type="date" class="valor-fecha" value="${escapar(f.fecha || "")}"><button type="button" class="boton boton-chico fantasma" data-quitar-fecha title="Quitar">✕</button></div>`;
+    <input type="date" class="valor-fecha" value="${escapar(f.fecha || "")}"><button type="button" class="mv-presiona boton boton-chico fantasma" data-quitar-fecha title="Quitar">✕</button></div>`;
 }
 function abrirPropio(id) {
   const p = id ? datos.propios[id] : null;
@@ -696,8 +719,8 @@ function pintarDocumentos() {
   $("#lista-docs").innerHTML = usados.map((d) => {
     const quien = items.filter((x) => x.documentos.includes(d.id));
     const e = estadoDoc(d.id);
-    return `<div class="doc-fila">
-      <button type="button" class="doc-estado" data-doc="${d.id}" data-estado-doc="${e}">${ESTADO_DOC[e].nombre}</button>
+    return `<div class="doc-fila ${aparece()}" data-mv-id="${d.id}">
+      <button type="button" class="doc-estado mv-presiona" data-doc="${d.id}" data-estado-doc="${e}">${ESTADO_DOC[e].nombre}</button>
       <div class="doc-texto"><b>${escapar(d.nombre)}</b><span class="sutil">${quien.map((x) => escapar(x.nombre.replace(/\s*\(.*\)$/, ""))).join(" · ")}</span></div>
     </div>`;
   }).join("") || `<p class="vacio">Sigue alguna beca o maestría para ver aquí lo que pide.</p>`;
@@ -720,34 +743,41 @@ const TEXTO_SYNC = {
 
 function pintarEstadoSync(e, mensaje) {
   const b = $("#boton-sync");
+  if (e === ESTADOS.SINCRONIZADO && b.dataset.estado !== e) dibujarCheck(b);
   b.dataset.estado = e;
   $(".texto", b).textContent = TEXTO_SYNC[e] || e;
   b.title = mensaje || TEXTO_SYNC[e] || "";
   const avisos = $("#avisos");
   if (e === ESTADOS.ERROR) {
     avisos.innerHTML = `<div class="aviso alerta"><p><b>No se pudo sincronizar.</b> ${escapar(mensaje)}</p>
-      <button class="boton" data-accion-app="reintentar">Reintentar</button></div>`;
+      <button class="mv-presiona boton" data-accion-app="reintentar">Reintentar</button></div>`;
   } else if (e === ESTADOS.BLOQUEADO) {
     avisos.innerHTML = `<div class="aviso alerta"><p>${escapar(mensaje || "Escribe tu contraseña de cifrado para sincronizar en este dispositivo.")}</p>
-      <button class="boton primario" data-accion-app="desbloquear">Escribir contraseña</button></div>`;
+      <button class="mv-presiona boton primario" data-accion-app="desbloquear">Escribir contraseña</button></div>`;
   } else if (e === ESTADOS.SIN_CONFIGURAR) {
     avisos.innerHTML = `<div class="aviso"><p>La Ruta y los Documentos ya funcionan aquí. Para que el radar busque solo cada mañana y te avise al celular, conecta tu repo privado <b>rumbo-datos</b>.</p>
-      <button class="boton primario" data-accion-app="conectar">Conectar</button></div>`;
+      <button class="mv-presiona boton primario" data-accion-app="conectar">Conectar</button></div>`;
   } else avisos.innerHTML = "";
   if ($("#dialogo-ajustes").open) { pintarAjustesSync(); pintarAjustesRevisor(); }
   pintarRevisor();
+}
+
+// Al quedar sincronizado, el check se dibuja (una vez por cambio de estado).
+function dibujarCheck(boton) {
+  const svg = $(".check-sync", boton);
+  if (svg) svg.innerHTML = `<path class="mv-trazo" pathLength="1" d="M3.5 8.5l3 3 6-6.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>`;
 }
 
 let temporizadorToast;
 function mostrarToast(texto, { largo = false } = {}) {
   document.querySelector(".toast")?.remove();
   const t = document.createElement("div");
-  t.className = "toast";
+  t.className = "toast mv-aviso";
   t.setAttribute("role", "status");
   t.innerHTML = `<span>${escapar(texto)}</span>`;
   (document.querySelector("dialog[open]") || document.body).append(t);
   clearTimeout(temporizadorToast);
-  temporizadorToast = setTimeout(() => t.remove(), largo ? 7000 : 3500);
+  temporizadorToast = setTimeout(() => (mov() ? mov().quitar(t) : t.remove()), largo ? 7000 : 3500);
 }
 
 // ---------- clics generales ----------
@@ -800,7 +830,14 @@ async function abrirAjustes() {
 
 function pintarAjustesApariencia() {
   for (const b of $("#opciones-tema").children) b.setAttribute("aria-pressed", String(b.dataset.tema === temaDispositivo()));
-  $("#opciones-estilo").innerHTML = ESTILOS.map((x) => `<button type="button" class="estilo-opcion" data-estilo="${x.id}" aria-pressed="${x.id === datos.ajustes.estilo}">
+  const ap = window.Apariencia;
+  $("#seccion-tono").classList.toggle("oculto", !ap || datos.ajustes.estilo !== "sobrio");
+  $("#opciones-movimiento").closest(".ajustes-seccion").classList.toggle("oculto", !ap);
+  if (ap) {
+    ap.pintarTonos($("#opciones-tono"), () => aplicarApariencia());
+    ap.pintarMovimiento($("#opciones-movimiento"));
+  }
+  $("#opciones-estilo").innerHTML = ESTILOS.map((x) => `<button type="button" class="estilo-opcion mv-presiona" data-estilo="${x.id}" aria-pressed="${x.id === datos.ajustes.estilo}">
     <span class="mini" style="background:${x.muestra[0]}" aria-hidden="true"><i style="background:${x.muestra[1]}"></i><i style="background:${x.muestra[2]}"></i><i style="background:${x.muestra[3]}"></i></span>
     <span class="nombre-estilo" style="font-family:${x.letra};font-weight:${x.peso}">${x.nombre}</span></button>`).join("");
 }
@@ -808,14 +845,14 @@ $("#opciones-tema").addEventListener("click", (e) => {
   const b = e.target.closest("[data-tema]");
   if (!b) return;
   try { localStorage.setItem(K_TEMA, b.dataset.tema); } catch {}
-  aplicarApariencia();
+  cambiarTema(e, aplicarApariencia);
   pintarAjustesApariencia();
 });
 $("#opciones-estilo").addEventListener("click", (e) => {
   const b = e.target.closest("[data-estilo]");
   if (!b) return;
   datos.ajustes.estilo = b.dataset.estilo;
-  aplicarApariencia();
+  cambiarTema(e, aplicarApariencia);
   pintarAjustesApariencia();
   guardar();
 });
@@ -885,8 +922,8 @@ function pintarAjustesFuentes() {
         <span class="sutil">${escapar(f.tipo === "rss" ? "RSS" : "Página")} · <a href="${escapar(f.url)}" target="_blank" rel="noopener">${escapar(dominio(f.url))}</a>${f.filtro ? ` · filtro «${escapar(f.filtro)}»` : ""}</span>
         <span class="sutil ${e?.error ? "texto-alerta" : ""}">${escapar(estado)}</span></div>
       <div class="fuente-botones">
-        <button type="button" class="boton boton-chico" data-fuente-pausa>${f.activo === false ? "Reanudar" : "Pausar"}</button>
-        <button type="button" class="boton boton-chico fantasma" data-fuente-quitar title="Quitar">✕</button>
+        <button type="button" class="mv-presiona boton boton-chico" data-fuente-pausa>${f.activo === false ? "Reanudar" : "Pausar"}</button>
+        <button type="button" class="mv-presiona boton boton-chico fantasma" data-fuente-quitar title="Quitar">✕</button>
       </div></div>`;
   }).join("") || `<p class="vacio">Sin fuentes. <button type="button" class="enlace" id="boton-fuentes-fabrica">Poner las de fábrica</button></p>`;
 }
@@ -999,7 +1036,7 @@ function pintarAjustesRevisor() {
       <li>Vuelve aquí y toca <b>Buscar ahora</b> para probarlo.</li>
     </ol>
     <p class="ayuda">Corre cada mañana a las 7:07 (hora de Bogotá). El registro de cada búsqueda es público, pero solo dice cuántas fuentes leyó y cuántas novedades hubo; tus fuentes, ofertas y fechas van cifradas a rumbo-datos.</p>
-    <div class="botones-fila"><button type="button" class="boton" data-accion-app="resumen-ya">Mandarme el resumen ahora</button></div>`;
+    <div class="botones-fila"><button type="button" class="mv-presiona boton" data-accion-app="resumen-ya">Mandarme el resumen ahora</button></div>`;
 }
 
 function pintarAjustesSync() {
@@ -1008,17 +1045,17 @@ function pintarAjustesSync() {
   const botones = $("#botones-sync");
   if (!c) {
     info.textContent = "No está conectada: lo que marcas vive solo en este dispositivo y el revisor no puede buscar por ti.";
-    botones.innerHTML = `<button class="boton primario" data-accion-app="conectar">Conectar con GitHub</button>`;
+    botones.innerHTML = `<button class="mv-presiona boton primario" data-accion-app="conectar">Conectar con GitHub</button>`;
     return;
   }
   const cuandoSync = sync.ultimaSincronizacion ? new Date(sync.ultimaSincronizacion).toLocaleString("es-CO") : "aún no";
   info.innerHTML = `Conectada a <code>${escapar(c.usuario)}/${escapar(c.repo)}</code> · ${escapar(TEXTO_SYNC[sync.estado])} · última sincronización: ${escapar(cuandoSync)}`;
   botones.innerHTML = `
-    <button class="boton" data-accion-app="sincronizar-ya">Sincronizar ahora</button>
-    ${sync.estado === ESTADOS.BLOQUEADO ? `<button class="boton" data-accion-app="desbloquear">Escribir contraseña</button>` : ""}
-    <button class="boton" data-accion-app="conectar">Cambiar conexión</button>
-    <button class="boton" data-accion-app="olvidar-clave">Olvidar contraseña aquí</button>
-    <button class="boton peligro" data-accion-app="desconectar">Desconectar</button>`;
+    <button class="mv-presiona boton" data-accion-app="sincronizar-ya">Sincronizar ahora</button>
+    ${sync.estado === ESTADOS.BLOQUEADO ? `<button class="mv-presiona boton" data-accion-app="desbloquear">Escribir contraseña</button>` : ""}
+    <button class="mv-presiona boton" data-accion-app="conectar">Cambiar conexión</button>
+    <button class="mv-presiona boton" data-accion-app="olvidar-clave">Olvidar contraseña aquí</button>
+    <button class="mv-presiona boton peligro" data-accion-app="desconectar">Desconectar</button>`;
 }
 
 // ---------- conectar / contraseña ----------
@@ -1090,7 +1127,7 @@ pintar();
 pintarEstadoSync(sync.estado, sync.mensaje);
 sync.iniciar();
 consultarRondas();
-window.addEventListener("hashchange", () => { if (vistaDelHash()) { vista = vistaDelHash(); pintarVista(); } });
+window.addEventListener("hashchange", () => { if (vistaDelHash()) irAVista(vistaDelHash()); });
 
 setInterval(() => {
   if (document.visibilityState !== "visible") return;

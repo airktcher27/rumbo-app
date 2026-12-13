@@ -134,3 +134,17 @@ html[data-estilo="tinta"] .tarjeta.destacada { background: var(--surface); }
   .fila-fecha .valor-fecha { grid-column: 1; }
   .proxima-dias b { font-size: 36px; }
 }
+
+/* ----- Sobrio y movimiento (base común diseno-apps) ----- */
+/* Check que se dibuja al quedar sincronizado (en lugar del punto verde). */
+.estado-sync .check-sync { display: none; width: 14px; height: 14px; color: var(--bien); flex-shrink: 0; }
+.estado-sync[data-estado="sincronizado"] .check-sync:not(:empty) { display: block; }
+.estado-sync[data-estado="sincronizado"]:has(.check-sync:not(:empty)) .punto { display: none; }
+/* Sobrio: barra oscura, tarjeta de «Lo próximo» en pastel. Los demás estilos quedan igual. */
+html[data-estilo="sobrio"] .barra { background: var(--rail); color: var(--on-rail); border-bottom-color: transparent; backdrop-filter: none; }
+html[data-estilo="sobrio"] .barra :is(.boton, .boton.fantasma) { background: transparent; border-color: color-mix(in srgb, var(--on-rail) 22%, transparent); color: var(--on-rail); }
+html[data-estilo="sobrio"] .barra .boton:hover { background: color-mix(in srgb, var(--on-rail) 12%, transparent); }
+html[data-estilo="sobrio"] .barra .estado-sync { color: color-mix(in srgb, var(--on-rail) 80%, transparent); }
+html[data-estilo="sobrio"] .barra .check-sync { color: color-mix(in srgb, var(--ok) 70%, var(--on-rail)); }
+html[data-estilo="sobrio"] .tarjeta.destacada { background: var(--tarjeta-1); border-color: transparent; color: var(--tinta-tarjeta); }
+html[data-estilo="sobrio"] .tarjeta.destacada :is(.sutil, .proxima-dias span) { color: var(--tinta-tarjeta-suave); }

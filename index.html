@@ -20,24 +20,31 @@
         panel: "family=Space+Grotesk:wght@400;500;600;700&family=DotGothic16",
         gatitos: "family=Fredoka:wght@400;500;600;700&family=Nunito:wght@400;600;700;800",
         tinta: "family=Montserrat:wght@500;600;700;800&family=Nunito:wght@400;600;700;800",
+        sobrio: "", // Sobrio trae su fuente dentro de la app (css/fuentes-sobrio.css)
       };
       const a = JSON.parse(localStorage.getItem("rumbo:apariencia") || "{}");
       const raiz = document.documentElement;
       const pedido = a.estilo || localStorage.getItem("apps:estilo");
-      const estilo = FUENTES[pedido] ? pedido : "sereno";
+      const estilo = pedido && Object.prototype.hasOwnProperty.call(FUENTES, pedido) ? pedido : "sereno";
       const modo = a.tema === "claro" || a.tema === "oscuro" || a.tema === "negro" ? a.tema
         : (matchMedia("(prefers-color-scheme: light)").matches ? "claro" : "oscuro");
       raiz.dataset.estilo = estilo;
       raiz.dataset.modo = modo;
       raiz.dataset.tema = modo === "claro" ? "claro" : "oscuro";
-      document.getElementById("fuentes-estilo").href = "https://fonts.googleapis.com/css2?" + FUENTES[estilo] + "&display=swap";
+      const enlace = document.getElementById("fuentes-estilo");
+      if (FUENTES[estilo]) enlace.href = "https://fonts.googleapis.com/css2?" + FUENTES[estilo] + "&display=swap";
+      else enlace.removeAttribute("href");
       if (a.fondo) document.querySelector('meta[name="theme-color"]').setAttribute("content", a.fondo);
     } catch {}
   </script>
-  <link rel="stylesheet" href="css/temas.css?v=0.1.1">
-  <link rel="stylesheet" href="css/estilos.css?v=0.1.1">
-  <link rel="stylesheet" href="css/rumbo.css?v=0.1.1">
-  <link rel="stylesheet" href="css/gatitos.css?v=0.1.1">
+  <script src="js/apariencia.js?v=0.2.0"></script>
+  <link rel="stylesheet" href="css/temas.css?v=0.2.0">
+  <link rel="stylesheet" href="css/fuentes-sobrio.css?v=0.2.0">
+  <link rel="stylesheet" href="css/movimiento.css?v=0.2.0">
+  <link rel="stylesheet" href="css/estilos.css?v=0.2.0">
+  <link rel="stylesheet" href="css/rumbo.css?v=0.2.0">
+  <link rel="stylesheet" href="css/gatitos.css?v=0.2.0">
+  <script src="js/movimiento.js?v=0.2.0" defer></script>
 </head>
 <body>
   <header class="barra">
@@ -46,18 +53,18 @@
       <span class="marca-texto">Rumbo</span>
     </div>
     <div class="espaciador"></div>
-    <button id="boton-sync" class="boton fantasma estado-sync" data-estado="sin-configurar" title="Sincronización">
-      <span class="punto"></span><span class="texto">Sin conectar</span>
+    <button id="boton-sync" class="mv-presiona boton fantasma estado-sync" data-estado="sin-configurar" title="Sincronización">
+      <span class="punto"></span><svg class="check-sync" viewBox="0 0 16 16" aria-hidden="true"></svg><span class="texto">Sin conectar</span>
     </button>
-    <button id="boton-ajustes" class="boton boton-icono" title="Ajustes" aria-label="Ajustes">⚙︎</button>
+    <button id="boton-ajustes" class="mv-presiona boton boton-icono" title="Ajustes" aria-label="Ajustes">⚙︎</button>
   </header>
 
   <main>
     <div id="avisos"></div>
 
-    <section id="revisor" class="revisor" aria-live="polite"></section>
+    <section id="revisor" class="revisor mv-entra" style="--i:0" aria-live="polite"></section>
 
-    <nav class="pestanas-vista" id="pestanas" aria-label="Secciones">
+    <nav class="pestanas-vista mv-entra" style="--i:1" id="pestanas" aria-label="Secciones">
       <button type="button" data-vista="radar">Radar <span class="insignia oculto" id="insignia-radar"></span></button>
       <button type="button" data-vista="ruta">Ruta</button>
       <button type="button" data-vista="documentos">Documentos</button>
@@ -65,12 +72,12 @@
 
     <!-- Radar -->
     <section id="vista-radar">
-      <div class="cabeza-lista">
+      <div class="cabeza-lista mv-entra" style="--i:2">
         <h1>Radar</h1>
-        <button type="button" class="boton" id="boton-marcar-vistas">Marcar todo como visto</button>
+        <button type="button" class="mv-presiona boton" id="boton-marcar-vistas">Marcar todo como visto</button>
       </div>
-      <p class="resumen-precios" id="resumen-radar"></p>
-      <div class="herramientas-precios">
+      <p class="resumen-precios mv-entra" style="--i:3" id="resumen-radar"></p>
+      <div class="herramientas-precios mv-entra" style="--i:4">
         <div class="chips" id="filtro-area"></div>
         <label class="orden"><span class="sutil">Mostrar</span>
           <select id="filtro-estado" class="selector">
@@ -82,7 +89,7 @@
             <option value="todas">Todas</option>
           </select></label>
       </div>
-      <div class="chips chips-grupo" id="filtro-grupo"></div>
+      <div class="chips chips-grupo mv-entra" style="--i:5" id="filtro-grupo"></div>
       <div id="lista-ofertas" class="lista-ofertas"></div>
 
       <details class="portales" id="portales">
@@ -95,13 +102,13 @@
 
     <!-- Ruta -->
     <section id="vista-ruta" class="oculto">
-      <div class="cabeza-lista">
+      <div class="cabeza-lista mv-entra" style="--i:2">
         <h1>Ruta a posgrado</h1>
-        <button type="button" class="boton primario" id="boton-nuevo-propio">+ Agregar</button>
+        <button type="button" class="mv-presiona boton primario" id="boton-nuevo-propio">+ Agregar</button>
       </div>
-      <div id="proxima" class="proxima"></div>
-      <h2 class="subtitulo-seccion">Próximas fechas</h2>
-      <ol id="linea-fechas" class="linea-fechas"></ol>
+      <div id="proxima" class="proxima mv-entra" style="--i:3"></div>
+      <h2 class="subtitulo-seccion mv-entra" style="--i:4">Próximas fechas</h2>
+      <ol id="linea-fechas" class="linea-fechas mv-entra" style="--i:5"></ol>
       <h2 class="subtitulo-seccion">Becas</h2>
       <div id="lista-becas" class="lista-items"></div>
       <div class="cabeza-sub">
@@ -114,34 +121,34 @@
 
     <!-- Documentos -->
     <section id="vista-documentos" class="oculto">
-      <div class="cabeza-lista">
+      <div class="cabeza-lista mv-entra" style="--i:2">
         <h1>Documentos</h1>
       </div>
-      <p class="resumen-precios" id="resumen-docs"></p>
+      <p class="resumen-precios mv-entra" style="--i:3" id="resumen-docs"></p>
       <div id="lista-docs" class="lista-docs"></div>
       <p class="ayuda">Un mismo documento sirve para varias postulaciones: márcalo una vez y se actualiza en todas. Toca el estado para cambiarlo.</p>
     </section>
   </main>
 
   <!-- Detalle de beca o maestría -->
-  <dialog id="dialogo-item" class="dialogo-ancho">
+  <dialog id="dialogo-item" class="dialogo-ancho mv-dialogo">
     <div class="dialogo-cuerpo" id="cuerpo-item"></div>
     <div class="dialogo-pie" id="pie-item"></div>
   </dialog>
 
   <!-- Detalle de oferta -->
-  <dialog id="dialogo-oferta">
+  <dialog id="dialogo-oferta" class="mv-dialogo">
     <form method="dialog" id="form-oferta">
       <div class="dialogo-cuerpo" id="cuerpo-oferta"></div>
       <div class="dialogo-pie">
-        <button type="button" class="boton" data-cerrar>Cerrar</button>
-        <button type="submit" class="boton primario" value="ok">Guardar</button>
+        <button type="button" class="mv-presiona boton" data-cerrar>Cerrar</button>
+        <button type="submit" class="mv-presiona boton primario" value="ok">Guardar</button>
       </div>
     </form>
   </dialog>
 
   <!-- Agregar / editar algo propio -->
-  <dialog id="dialogo-propio">
+  <dialog id="dialogo-propio" class="mv-dialogo">
     <form method="dialog" id="form-propio">
       <div class="dialogo-cuerpo">
         <h2 id="titulo-propio">Agregar a tu ruta</h2>
@@ -173,16 +180,16 @@
         <p class="error-form" id="error-propio"></p>
       </div>
       <div class="dialogo-pie">
-        <button type="button" class="boton peligro oculto" id="boton-borrar-propio">Borrar</button>
+        <button type="button" class="mv-presiona boton peligro oculto" id="boton-borrar-propio">Borrar</button>
         <span class="espaciador"></span>
-        <button type="button" class="boton" data-cerrar>Cancelar</button>
-        <button type="submit" class="boton primario" value="ok">Guardar</button>
+        <button type="button" class="mv-presiona boton" data-cerrar>Cancelar</button>
+        <button type="submit" class="mv-presiona boton primario" value="ok">Guardar</button>
       </div>
     </form>
   </dialog>
 
   <!-- Ajustes -->
-  <dialog id="dialogo-ajustes" class="dialogo-ancho">
+  <dialog id="dialogo-ajustes" class="dialogo-ancho mv-dialogo">
     <div class="dialogo-cuerpo">
       <h2>Ajustes</h2>
       <div class="ajustes-seccion">
@@ -197,6 +204,15 @@
           <button type="button" data-tema="oscuro">Oscuro</button>
           <button type="button" data-tema="negro">Negro</button>
         </div>
+      </div>
+      <div class="ajustes-seccion oculto" id="seccion-tono">
+        <h3>Tono <span class="sutil">(de Sobrio, en todas tus apps)</span></h3>
+        <div id="opciones-tono"></div>
+      </div>
+      <div class="ajustes-seccion">
+        <h3>Movimiento</h3>
+        <div id="opciones-movimiento"></div>
+        <p class="ap-ayuda">Suave deja solo fundidos. Apagado quita todo el movimiento en todas tus apps de este equipo.</p>
       </div>
       <div class="ajustes-seccion">
         <h3>Radar</h3>
@@ -235,7 +251,7 @@
             </div>
             <label class="casilla"><input type="checkbox" name="exigirArea" checked> Solo lo que coincida con mis áreas o diga «psicología»</label>
             <p class="ayuda">Idea: en Google Alerts crea una alerta (p. ej. «convocatoria psicólogo forense»), elige <b>Enviar a: Feed RSS</b> y pega aquí el enlace del feed.</p>
-            <div class="botones-fila"><button type="submit" class="boton primario">Agregar fuente</button></div>
+            <div class="botones-fila"><button type="submit" class="mv-presiona boton primario">Agregar fuente</button></div>
           </form>
         </details>
       </div>
@@ -245,7 +261,7 @@
           <div class="fila-campos">
             <label class="campo"><span>Servidor</span><input type="url" name="servidor" placeholder="https://ntfy.sh" autocapitalize="off" spellcheck="false"></label>
             <label class="campo"><span>Tema</span>
-              <span class="con-boton"><input type="text" name="tema" autocapitalize="off" spellcheck="false" autocomplete="off"><button type="button" class="boton" id="boton-copiar-tema" title="Copiar">Copiar</button></span></label>
+              <span class="con-boton"><input type="text" name="tema" autocapitalize="off" spellcheck="false" autocomplete="off"><button type="button" class="mv-presiona boton" id="boton-copiar-tema" title="Copiar">Copiar</button></span></label>
           </div>
           <label class="campo"><span>Token de acceso <span class="sutil">(solo si tu servidor lo pide)</span></span><input type="password" name="token" autocomplete="off" spellcheck="false" placeholder="tk_…"></label>
           <ol class="pasos">
@@ -254,8 +270,8 @@
           </ol>
           <p class="ayuda">El tema funciona como una contraseña: quien lo conozca podría leer tus avisos. Usa uno distinto al de tus otras apps si quieres silenciar Rumbo por separado.</p>
           <div class="botones-fila">
-            <button type="button" class="boton" id="boton-generar-tema">Generar un tema nuevo</button>
-            <button type="button" class="boton" id="boton-probar-aviso">Enviar aviso de prueba</button>
+            <button type="button" class="mv-presiona boton" id="boton-generar-tema">Generar un tema nuevo</button>
+            <button type="button" class="mv-presiona boton" id="boton-probar-aviso">Enviar aviso de prueba</button>
           </div>
           <p class="info-sync" id="info-ntfy"></p>
         </form>
@@ -271,11 +287,11 @@
       </div>
       <p class="ayuda" style="color:var(--texto-3);font-size:12px;margin:0">Rumbo · versión <span id="version"></span></p>
     </div>
-    <div class="dialogo-pie"><button type="button" class="boton primario" data-cerrar>Listo</button></div>
+    <div class="dialogo-pie"><button type="button" class="mv-presiona boton primario" data-cerrar>Listo</button></div>
   </dialog>
 
   <!-- Conectar con GitHub -->
-  <dialog id="dialogo-conectar">
+  <dialog id="dialogo-conectar" class="mv-dialogo">
     <form method="dialog" id="form-conectar">
       <div class="dialogo-cuerpo">
         <h2>Conectar con GitHub</h2>
@@ -289,14 +305,14 @@
         <p class="error-form" id="error-conectar"></p>
       </div>
       <div class="dialogo-pie">
-        <button type="button" class="boton" data-cerrar>Cancelar</button>
-        <button type="submit" class="boton primario" value="ok" id="boton-conectar-ok">Conectar</button>
+        <button type="button" class="mv-presiona boton" data-cerrar>Cancelar</button>
+        <button type="submit" class="mv-presiona boton primario" value="ok" id="boton-conectar-ok">Conectar</button>
       </div>
     </form>
   </dialog>
 
   <!-- Contraseña de cifrado -->
-  <dialog id="dialogo-desbloquear">
+  <dialog id="dialogo-desbloquear" class="mv-dialogo">
     <form method="dialog" id="form-desbloquear">
       <div class="dialogo-cuerpo">
         <h2 id="titulo-contrasena">Escribe tu contraseña de cifrado</h2>
@@ -307,12 +323,14 @@
         <p class="error-form" id="error-desbloquear"></p>
       </div>
       <div class="dialogo-pie">
-        <button type="button" class="boton" data-cerrar>Ahora no</button>
-        <button type="submit" class="boton primario" value="ok">Continuar</button>
+        <button type="button" class="mv-presiona boton" data-cerrar>Ahora no</button>
+        <button type="submit" class="mv-presiona boton primario" value="ok">Continuar</button>
       </div>
     </form>
   </dialog>
 
-  <script type="module" src="js/app.js?v=0.1.1"></script>
+  <button class="mv-arriba" type="button" aria-label="Volver arriba">↑</button>
+
+  <script type="module" src="js/app.js?v=0.2.0"></script>
 </body>
 </html>
